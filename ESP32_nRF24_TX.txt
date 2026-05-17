@@ -1,45 +1,38 @@
-// ESP32 + nRF24L01 Transmitter
-// Sends "hello" and checks ACK from receiver
-// Wiring (nRF24L01+PA+LNA -> ESP32):
-//  GND->GND, VCC->3V3, CE->GPIO16, CSN->GPIO5, SCK->GPIO18, MOSI->GPIO23, MISO->GPIO19, IRQ not connected
-
 #include <SPI.h>
 #include <RF24.h>
 #include <printf.h>
 
-static const uint8_t PIN_CE = 16;   // CE pin
-static const uint8_t PIN_CSN = 5;   // CSN (SS) pin
+static const uint8_t PIN_CE = 16;
+static const uint8_t PIN_CSN = 5;
 
 RF24 radio(PIN_CE, PIN_CSN);
-const byte pipeAddress[6] = "1Node"; // 5-byte address
+const byte pipeAddress[6] = "1Node";
 
 void setup() {
   Serial.begin(115200);
   delay(1000);
 
-  // Initialize SPI with explicit pins for ESP32
-  SPI.begin(/*SCK*/ 18, /*MISO*/ 19, /*MOSI*/ 23, /*SS*/ PIN_CSN);
-  SPI.setFrequency(4000000);         // Lower SPI clock for signal integrity
+  SPI.begin(18, 19, 23, PIN_CSN);
+  SPI.setFrequency(4000000);
 
   if (!radio.begin()) {
     Serial.println("RF24 init failed. Check wiring and power.");
     while (true) { delay(1000); }
   }
 
-  // Radio configuration: robust settings
-  radio.setChannel(76);              // Pick a commonly quiet channel
-  radio.setDataRate(RF24_250KBPS);   // Better range & reliability
-  radio.setPALevel(RF24_PA_MIN);     // Start at minimum to avoid brown-out on PA+LNA modules
+  radio.setChannel(76);
+  radio.setDataRate(RF24_250KBPS);
+  radio.setPALevel(RF24_PA_MIN);
   radio.setCRCLength(RF24_CRC_16);
-  radio.setRetries(10, 15);          // 10*250us delay, 15 retries
+  radio.setRetries(10, 15);
   radio.setAddressWidth(5);
   radio.setAutoAck(true);
-  radio.disableDynamicPayloads();    // Use fixed payload for robustness on some clones
-  radio.setPayloadSize(5);           // exactly "hello" (5 bytes)
+  radio.disableDynamicPayloads();
+  radio.setPayloadSize(5);
 
   radio.openWritingPipe(pipeAddress);
-  radio.stopListening();             // TX mode
-  radio.flush_tx();                  // Clear any stale TX payloads
+  radio.stopListening();
+  radio.flush_tx();
 
   printf_begin();
   radio.printDetails();
@@ -48,7 +41,7 @@ void setup() {
 }
 
 void loop() {
-  const char message[] = "hello";    // 5 bytes (no need to send null)
+  const char message[] = "hello";
 
   bool ackReceived = radio.write(message, 5);
   if (ackReceived) {
@@ -59,5 +52,3 @@ void loop() {
 
   delay(1000);
 }
-
-
