@@ -1,0 +1,61 @@
+// ESP32 + nRF24L01 Receiver
+// Listens for text and prints it to Serial
+// Wiring (nRF24L01+PA+LNA -> ESP32):
+//  GND->GND, VCC->3V3, CE->GPIO16, CSN->GPIO5, SCK->GPIO18, MOSI->GPIO23, MISO->GPIO19, IRQ not connected
+
+#include <SPI.h>
+#include <RF24.h>
+#include <printf.h>
+
+static const uint8_t PIN_CE = 16;   // CE pin
+static const uint8_t PIN_CSN = 5;   // CSN (SS) pin
+
+RF24 radio(PIN_CE, PIN_CSN);
+const byte pipeAddress[6] = "1Node"; // Must match transmitter
+
+void setup() {
+  Serial.begin(115200);
+  delay(1000);
+
+  // Initialize SPI with explicit pins for ESP32
+  SPI.begin(/*SCK*/ 18, /*MISO*/ 19, /*MOSI*/ 23, /*SS*/ PIN_CSN);
+  SPI.setFrequency(4000000);         // Lower SPI clock for signal integrity
+
+  if (!radio.begin()) {
+    Serial.println("RF24 init failed. Check wiring and power.");
+    while (true) { delay(1000); }
+  }
+
+  radio.setChannel(76);
+  radio.setDataRate(RF24_250KBPS);
+  radio.setPALevel(RF24_PA_MIN);
+  radio.setCRCLength(RF24_CRC_16);
+  radio.setAddressWidth(5);
+  radio.setAutoAck(true);
+  radio.disableDynamicPayloads();    // Use fixed payload size
+  radio.setPayloadSize(5);
+
+  radio.openReadingPipe(0, pipeAddress);   // Use pipe 0 to match default ack pipe
+  radio.startListening();            // RX mode
+  radio.flush_rx();
+
+  printf_begin();
+  radio.printDetails();
+  Serial.println("RX ready. Waiting for data...");
+}
+
+void loop() {
+  uint8_t pipeNum;
+  while (radio.available(&pipeNum)) {
+    char buffer[6] = {0};            // 5 bytes + null terminator
+    radio.read(&buffer, 5);
+    Serial.print("Pipe ");
+    Serial.print(pipeNum);
+    Serial.print(", len 5: ");
+    Serial.println(buffer);
+  }
+
+  delay(2);
+}
+
+
